@@ -612,6 +612,22 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
     }
   }
 
+  // Tira a parada da rota mantendo a ordem das demais. A NF continua na lista (desmarcada);
+  // ponto extra sai de vez.
+  function tirarDaRota(id: string) {
+    const n = notaPorId.get(id);
+    if (!n || !confirm(`Tirar "${n.cliente}" da rota?`)) return;
+    if (n.extra) return removerExtra(id);
+    setSelecionadas((s) => s.filter((x) => x !== id));
+    setJanelas((js) => {
+      const { [id]: _, ...resto } = js;
+      return resto;
+    });
+    const resto = resultado?.ordem.map((x) => x.id).filter((x) => x !== id) ?? [];
+    if (resto.length) reordenar(resto);
+    else setResultado(null);
+  }
+
   function irParaPontoExtra() {
     setPainel("nova");
     setAba("lista");
@@ -1025,6 +1041,9 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1 print:hidden" title="Arraste a linha ou use as setas para mudar a ordem">
+                        <button onClick={() => tirarDaRota(p.id)} disabled={recalculando}
+                          title="Tirar esta parada da rota" aria-label="Tirar da rota"
+                          className={`${botao} text-red-700 hover:border-red-300 hover:bg-red-50`}>🗑</button>
                         {(() => {
                           const w = linkWhatsApp(n.fone, mensagemPrevisao(n.extra ? "" : n.cliente, n.extra ? "" : n.numero, previsao?.paradas.get(p.id)?.chegada ?? null));
                           return (
