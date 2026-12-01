@@ -4,7 +4,8 @@
 // que tempo de direção, então a ordem só atrasa uma janela se não houver outro jeito.
 
 export type Janela = { inicio?: string; fim?: string }; // "HH:MM"
-export type Horarios = { saida: string; parada: number; janelas: Record<string, Janela> };
+// primeira: id da parada fixada como 1ª (o resto é otimizado a partir dela)
+export type Horarios = { saida: string; parada: number; janelas: Record<string, Janela>; primeira?: string | null };
 
 export const hhmmParaSeg = (h?: string) => {
   const m = String(h ?? "").match(/^(\d{1,2}):(\d{2})$/);
@@ -21,6 +22,7 @@ type Problema = {
   saida: number;
   parada: number;
   retornar: boolean;
+  primeiro?: number; // índice da parada fixada na 1ª posição
 };
 
 const PESO_ATRASO = 50;
@@ -46,11 +48,12 @@ function buscaLocal(ordem: number[], p: Problema) {
   let melhor = ordem.slice();
   let melhorCusto = custo(melhor, p);
   const n = melhor.length;
+  const ini = p.primeiro != null ? 1 : 0; // com 1ª parada fixa, a posição 0 não se move
   for (let melhorou = true; melhorou; ) {
     melhorou = false;
     // Realocar uma parada para outra posição
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
+    for (let i = ini; i < n; i++) {
+      for (let j = ini; j < n; j++) {
         if (i === j) continue;
         const c = melhor.slice();
         const [x] = c.splice(i, 1);
@@ -64,7 +67,7 @@ function buscaLocal(ordem: number[], p: Problema) {
       }
     }
     // Inverter um trecho (2-opt)
-    for (let i = 0; i < n - 1; i++) {
+    for (let i = ini; i < n - 1; i++) {
       for (let j = i + 1; j < n; j++) {
         const c = [...melhor.slice(0, i), ...melhor.slice(i, j + 1).reverse(), ...melhor.slice(j + 1)];
         const v = custo(c, p);
@@ -83,6 +86,11 @@ function vizinhoMaisProximo(p: Problema, n: number) {
   const ordem: number[] = [];
   const livres = new Set(Array.from({ length: n }, (_, i) => i));
   let atual = 0;
+  if (p.primeiro != null) {
+    ordem.push(p.primeiro);
+    livres.delete(p.primeiro);
+    atual = p.primeiro + 1;
+  }
   while (livres.size) {
     let melhor = -1;
     for (const i of livres) if (melhor < 0 || p.tempos[atual][i + 1] < p.tempos[atual][melhor + 1]) melhor = i;
@@ -98,9 +106,11 @@ export function ordenarComHorarios(p: Problema): number[] {
   const porPrazo = Array.from({ length: n }, (_, i) => i).sort(
     (a, b) => (p.fim[a] ?? p.inicio[a] ?? Infinity) - (p.fim[b] ?? p.inicio[b] ?? Infinity)
   );
-  const partidas = [vizinhoMaisProximo(p, n), porPrazo];
+  // Com 1ª parada fixa, toda partida começa por ela
+  const fixar = (o: number[]) => (p.primeiro != null ? [p.primeiro, ...o.filter((i) => i !== p.primeiro)] : o);
+  const partidas = [vizinhoMaisProximo(p, n), fixar(porPrazo)];
   // Algumas partidas aleatórias para escapar de soluções ruins
-  for (let k = 0; k < 12; k++) partidas.push([...porPrazo].sort(() => Math.random() - 0.5));
+  for (let k = 0; k < 12; k++) partidas.push(fixar([...porPrazo].sort(() => Math.random() - 0.5)));
   let melhor = { ordem: partidas[0], custo: Infinity };
   for (const partida of partidas) {
     const r = buscaLocal(partida, p);

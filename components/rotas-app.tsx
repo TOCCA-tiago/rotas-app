@@ -116,7 +116,9 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
     } catch {}
   }, [saida, tempoParada]);
 
-  const horarios: Horarios = { saida, parada: tempoParada, janelas };
+  // Parada fixada como 1ª ("Começar por esta"): a otimização arruma o resto a partir dela
+  const [primeira, setPrimeira] = useState<string | null>(null);
+  const horarios: Horarios = { saida, parada: tempoParada, janelas, primeira };
 
   // Endereço de saída escolhido na tela fica salvo neste navegador
   useEffect(() => {
@@ -201,6 +203,7 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
       setRetornar(rota.retornar);
       setResultado(rota.resultado);
       setJanelas(rota.resultado.horarios?.janelas ?? {});
+      setPrimeira(rota.resultado.horarios?.primeira ?? null);
       if (rota.resultado.horarios?.saida) setSaida(rota.resultado.horarios.saida);
       if (Number.isFinite(rota.resultado.horarios?.parada)) setTempoParada(rota.resultado.horarios!.parada);
       setRotaSalva({ id: rota.id, nome: rota.nome, data: rota.data_entrega ?? "" });
@@ -263,6 +266,7 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
     if (!numeros.length) return;
     setBuscandoNumeros(true);
     setJanelas({});
+    setPrimeira(null);
     setEntregas({});
     setRotaSalva(null);
     setFormSalvar(null);
@@ -339,6 +343,7 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
       setNotas([...notas.filter((n) => n.extra), ...todas]);
       setSelecionadas((s) => s.filter((id) => notaPorId.get(id)?.extra));
       setJanelas({});
+      setPrimeira(null);
       setEntregas({});
       setRotaSalva(null);
       setFormSalvar(null);
@@ -369,7 +374,13 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
     setSelecionadas((s) => (todasMarcadas ? s.filter((id) => !ids.includes(id)) : [...s, ...ids.filter((id) => !s.includes(id))]));
   }
 
-  async function montarRota(selecionadas: string[] = selecionadasAtuais, notaPorId = notaPorIdAtual, forcarOtimizar = false) {
+  async function montarRota(
+    selecionadas: string[] = selecionadasAtuais,
+    notaPorId = notaPorIdAtual,
+    forcarOtimizar = false,
+    primeiraForcada?: string | null // undefined = usa a parada fixada atual
+  ) {
+    const horariosRota: Horarios = { ...horarios, primeira: primeiraForcada !== undefined ? primeiraForcada : primeira };
     if (!origem || origem.lat == null || origem.lon == null) {
       alert("Informe o endereço de saída e clique em Localizar (seção Rota).");
       return;
@@ -413,7 +424,7 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
         paradas,
         otimizar: otimizar || forcarOtimizar,
         retornar,
-        horarios,
+        horarios: horariosRota,
       });
       setResultado(r);
       setAba("mapa");
@@ -521,7 +532,16 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
     const ids = resultado.ordem.map((p) => p.id);
     const [id] = ids.splice(de, 1);
     ids.splice(para, 0, id);
+    if (primeira && ids[0] !== primeira) setPrimeira(null); // ordem manual tirou a fixa do 1º lugar
     reordenar(ids);
+  }
+
+  // Fixa a parada como 1ª e reotimiza o resto a partir dela (clicar de novo solta)
+  function comecarPor(id: string) {
+    if (!resultado) return;
+    if (primeira === id) return setPrimeira(null);
+    setPrimeira(id);
+    montarRota(resultado.ordem.map((x) => x.id), notaPorId, true, id);
   }
 
   const previsao = useMemo(
@@ -617,6 +637,7 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
   function tirarDaRota(id: string) {
     const n = notaPorId.get(id);
     if (!n || !confirm(`Tirar "${n.cliente}" da rota?`)) return;
+    if (primeira === id) setPrimeira(null);
     if (n.extra) return removerExtra(id);
     setSelecionadas((s) => s.filter((x) => x !== id));
     setJanelas((js) => {
@@ -912,6 +933,12 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
                     <span className="text-xs text-slate-500"> (com {tempoParada} min em cada parada)</span>
                   </p>
                 )}
+                {primeira && notaPorId.get(primeira) && (
+                  <p className="text-sm text-slate-700">
+                    📌 Começando por <strong>{notaPorId.get(primeira)!.cliente}</strong>; o resto segue a melhor ordem.{" "}
+                    <button onClick={() => setPrimeira(null)} className="text-xs text-slate-500 underline">soltar</button>
+                  </p>
+                )}
                 {novosNoFim > 0 && (
                   <p className="text-sm font-medium text-amber-700">
                     {novosNoFim} ponto(s) novo(s) no fim da rota. Clique em <strong>🔄 Reotimizar rota</strong> para encaixá-los no melhor lugar.
@@ -1041,6 +1068,13 @@ export function RotasApp({ origemInicial, tinyConfigurado }: { origemInicial: Or
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1 print:hidden" title="Arraste a linha ou use as setas para mudar a ordem">
+                        <button onClick={() => comecarPor(p.id)} disabled={recalculando || calculando}
+                          title={primeira === p.id ? "Primeira parada fixa (clique para soltar)" : "Começar por esta parada e reotimizar o resto"}
+                          aria-label="Começar por esta parada"
+                          className={`h-7 rounded-md border px-1.5 text-xs font-semibold leading-none disabled:opacity-30 ${
+                            primeira === p.id ? "border-marca bg-marca-amarelo" : "border-marca-borda hover:bg-marca-cinza"}`}>
+                          {primeira === p.id ? "📌1º" : "1º"}
+                        </button>
                         <button onClick={() => tirarDaRota(p.id)} disabled={recalculando}
                           title="Tirar esta parada da rota" aria-label="Tirar da rota"
                           className={`${botao} text-red-700 hover:border-red-300 hover:bg-red-50`}>🗑</button>

@@ -38,6 +38,8 @@ export async function calcularRota(input: {
   const { origem, paradas, retornar, otimizar, horarios } = input;
   if (!origem || !paradas?.length) throw new Error("Informe a origem e ao menos uma parada");
 
+  const fixa = horarios?.primeira ? paradas.findIndex((p) => p.id === horarios.primeira) : -1;
+
   if (otimizar && temJanelas(horarios) && paradas.length > 1) {
     const h = horarios!;
     const tempos = await matrizTempos([origem, ...paradas]);
@@ -48,8 +50,34 @@ export async function calcularRota(input: {
       saida: hhmmParaSeg(h.saida) ?? 8 * 3600,
       parada: Math.max(0, Number(h.parada) || 0) * 60,
       retornar,
+      primeiro: fixa >= 0 ? fixa : undefined,
     });
     return calcularRota({ origem, paradas: ordem.map((i) => paradas[i]), retornar, otimizar: false, horarios });
+  }
+
+  // 1ª parada fixa: otimiza o resto saindo dela (e terminando na origem, se volta)
+  if (otimizar && fixa >= 0 && paradas.length > 1) {
+    const primeira = paradas[fixa];
+    const resto = paradas.filter((_, i) => i !== fixa);
+    const pts: LatLon[] = [primeira, ...resto, ...(retornar ? [origem] : [])];
+    const qs = new URLSearchParams({
+      source: "first",
+      destination: retornar ? "last" : "any",
+      roundtrip: "false",
+      overview: "false",
+    });
+    const res = await fetch(`${osrmBase()}/trip/v1/driving/${fmtCoords(pts)}?${qs}`, {
+      headers: { "User-Agent": "TOCCA-Rotas/1.0" },
+      cache: "no-store",
+    });
+    const j = await res.json().catch(() => ({}));
+    if (j.code !== "Ok") throw new Error(`OSRM: ${j.message || j.code || `HTTP ${res.status}`}`);
+    const ordemResto: ParadaRota[] = j.waypoints
+      .map((w: any, i: number) => ({ i, pos: w.waypoint_index }))
+      .filter((w: { i: number }) => w.i >= 1 && w.i <= resto.length)
+      .sort((a: { pos: number }, b: { pos: number }) => a.pos - b.pos)
+      .map((w: { i: number }) => resto[w.i - 1]);
+    return calcularRota({ origem, paradas: [primeira, ...ordemResto], retornar, otimizar: false, horarios });
   }
 
   const pontos: LatLon[] = [origem, ...paradas];

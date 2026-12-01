@@ -34,15 +34,17 @@ Mesma base do CRM: Next.js 14 + Tailwind + Supabase + Vercel. Usa **o mesmo proj
    telefone e observação. Com a rota já montada, o ponto entra no fim; **🔄 Reotimizar rota** encaixa todos
    os pontos na melhor ordem (respeitando os horários, se houver).
 4. Clique em **Montar rota**: o app localiza os endereços, otimiza a ordem e desenha o trajeto.
-4. Se um pino ficar no lugar errado, **arraste-o**. A correção fica salva para todos.
-5. **Horários:** informe a hora de saída e o tempo em cada parada; o roteiro mostra a chegada prevista em cada
+5. Se um pino ficar no lugar errado, **arraste-o**. A correção fica salva para todos.
+6. **Horários:** informe a hora de saída e o tempo em cada parada; o roteiro mostra a chegada prevista em cada
    cliente. Em uma parada, clique em ⏰ para marcar "chegar entre X e Y" e depois em **🔄 Reotimizar**.
-6. Troque a ordem com ↑ ↓, o seletor de posição, arrastando a linha ou com **Inverter sentido**.
-7. **Salvar rota** (nome + data da entrega). As rotas ficam na aba **Rotas salvas**, visíveis para toda a equipe.
-8. **📱 Modo motorista** (`/motorista/<id da rota>`): tela de celular com a próxima parada, Navegar, Ligar,
+7. **Começar por uma parada:** clique em **1º** na parada desejada; ela vira a primeira e o resto é reotimizado
+   a partir dela (fica 📌 e vale também para o 🔄 Reotimizar; clique de novo para soltar).
+8. Troque a ordem com ↑ ↓, o seletor de posição, arrastando a linha ou com **Inverter sentido**.
+9. **Salvar rota** (nome + data da entrega). As rotas ficam na aba **Rotas salvas**, visíveis para toda a equipe.
+10. **📱 Modo motorista** (`/motorista/<id da rota>`): tela de celular com a próxima parada, Navegar, Ligar,
    WhatsApp e Entregue / Não entregue. A previsão se ajusta a cada entrega marcada.
-9. **💬 WhatsApp** em cada parada: abre a conversa com o cliente com a previsão de chegada.
-10. **Abrir no Google Maps** (no celular vira navegação), **Exportar CSV** ou **Imprimir romaneio**.
+11. **💬 WhatsApp** em cada parada: abre a conversa com o cliente com a previsão de chegada.
+12. **Abrir no Google Maps** (no celular vira navegação), **Exportar CSV** ou **Imprimir romaneio**.
 
 ## Como funciona
 
